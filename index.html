@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>拍照疊白板</title>
+<meta name="description" content="工地照片直接疊上施工紀錄白板。照片只在你的手機裡處理，不會上傳。">
+<meta name="theme-color" content="#0b5d46">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --ink:#13211c; --mute:#53645d; --line:#c3cec9; --bg:#e9eeec; --card:#fff; --green:#0b5d46; --warn:#8a3b00; color-scheme:light; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; padding-bottom:calc(92px + env(safe-area-inset-bottom)); }
+  header { background:var(--green); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 16px 10px; }
+  h1 { font-size:20px; margin:0; }
+  header p { margin:0; font-size:14px; }
+  main { max-width:1100px; margin:0 auto; padding:12px; display:grid; gap:12px; }
+  main > * { min-width:0; }
+  @media (min-width:860px) { main { grid-template-columns:minmax(0,3fr) minmax(320px,2fr); align-items:start; } }
+  .banner { background:#fff3d6; border:1px solid #d9a93a; border-radius:8px; padding:10px 12px; margin:12px 12px 0; }
+  .banner a { color:var(--ink); font-weight:700; }
+  .stagewrap { background:#26312d; border-radius:10px; overflow:hidden; display:flex; justify-content:center; }
+  #stage { position:relative; line-height:0; }
+  #photo { display:block; max-width:100%; max-height:62vh; -webkit-user-select:none; user-select:none; }
+  #stage.empty { width:100%; aspect-ratio:4/3; background:#8fa09a; }
+  #stage.empty::before { content:"拍照或選照片後，白板會疊在這裡"; position:absolute; inset:14px 14px auto; line-height:1.5; text-align:center; font-weight:600; }
+  #board { position:absolute; touch-action:none; cursor:grab; }
+  #board:active { cursor:grabbing; }
+  :focus-visible { outline:3px solid #e08a00; outline-offset:2px; }
+  .tools { display:flex; gap:8px; margin-top:8px; }
+  .tools button { flex:1; }
+  #strip { display:flex; gap:8px; overflow-x:auto; padding:8px 3px 6px; }
+  #strip button { flex:none; width:72px; height:72px; padding:0; border:3px solid transparent; border-radius:8px; overflow:hidden; position:relative; min-height:0; background:#ccc; }
+  #strip button[aria-pressed=true] { border-color:var(--green); }
+  #strip img { width:100%; height:100%; object-fit:cover; display:block; }
+  #strip span { position:absolute; inset:auto 0 0; font-size:12px; line-height:18px; background:#13211cd9; color:#fff; }
+  .card { background:var(--card); border-radius:10px; padding:14px; display:grid; gap:12px; }
+  label.f { display:grid; gap:4px; font-weight:600; }
+  input[type=text], input[type=date], textarea { font:inherit; font-weight:400; width:100%; min-height:46px; padding:9px 11px; border:1px solid #84958e; border-radius:7px; background:#fff; color:var(--ink); }
+  textarea { resize:vertical; }
+  fieldset { border:0; margin:0; padding:0; display:grid; gap:6px; }
+  legend { font-weight:600; padding:0; margin-bottom:4px; }
+  .check { display:flex; align-items:center; gap:10px; min-height:44px; }
+  .check input { width:22px; height:22px; accent-color:var(--green); flex:none; }
+  input[type=range] { width:100%; height:40px; accent-color:var(--green); }
+  .hint { color:var(--mute); font-size:14px; margin:0; }
+  .hint.warn { color:var(--warn); font-weight:600; }
+  button { font:inherit; font-weight:600; min-height:46px; padding:8px 12px; border-radius:8px; border:1px solid var(--green); background:#fff; color:var(--green); cursor:pointer; }
+  button.main { background:var(--green); color:#fff; }
+  button:disabled { opacity:.45; cursor:default; }
+  #bar { position:fixed; inset:auto 0 0; background:#fff; border-top:1px solid var(--line); padding:10px 12px calc(10px + env(safe-area-inset-bottom)); z-index:5; }
+  #bar div { max-width:640px; margin:0 auto; display:flex; gap:8px; }
+  #bar button { flex:1; min-height:54px; white-space:nowrap; }
+  dialog { border:0; border-radius:12px; padding:20px; width:min(92vw,380px); color:var(--ink); }
+  dialog::backdrop { background:#0009; }
+  dialog h2 { margin:0 0 6px; font-size:19px; }
+  dialog button { width:100%; margin-top:10px; }
+  #msg { position:fixed; inset:auto 12px calc(96px + env(safe-area-inset-bottom)); margin:auto; max-width:480px; background:var(--ink); color:#fff; border-radius:8px; padding:11px 14px; z-index:6; }
+</style>
+</head>
+<body>
+<header><h1>拍照疊白板</h1><p>照片只在這台裝置處理，不會上傳</p></header>
+<div class="banner" id="inapp" hidden>你正在 App 內建的瀏覽器裡，照片可能存不下來。<a id="openout" href="./?openExternalBrowser=1">改用手機瀏覽器開啟</a></div>
+<main>
+  <section aria-label="照片預覽">
+    <div class="stagewrap"><div id="stage" class="empty">
+      <img id="photo" alt="目前選取的照片" hidden>
+      <canvas id="board" tabindex="0" role="img" aria-label="施工紀錄白板，可拖曳，或用方向鍵移動"></canvas>
+    </div></div>
+    <div class="tools" id="tools" hidden>
+      <button id="saveOne">存這張</button>
+      <button id="remove">移除這張</button>
+    </div>
+    <div id="strip" role="group" aria-label="已加入的照片"></div>
+  </section>
+
+  <section class="card" aria-label="白板內容">
+    <label class="f">工程名稱<input type="text" id="project" autocomplete="off"></label>
+    <label class="f">拍攝位置<input type="text" id="place" autocomplete="off"></label>
+    <label class="f">工項<input type="text" id="item" autocomplete="off"></label>
+    <label class="f">備註<textarea id="note" rows="2"></textarea></label>
+    <fieldset>
+      <legend>拍攝時間</legend>
+      <label class="check"><input type="radio" name="dateMode" value="photo">用照片時間</label>
+      <label class="check"><input type="radio" name="dateMode" value="manual">自己選日期</label>
+      <input type="date" id="manualDate" aria-label="自己選的日期" hidden>
+      <p class="hint" id="dateHint"></p>
+    </fieldset>
+    <label class="check"><input type="checkbox" id="show">疊上白板</label>
+    <label class="f">白板大小<input type="range" id="size" min="0.25" max="0.95" step="0.01"></label>
+    <button id="applyAll" hidden>把這張的白板設定套用到全部照片</button>
+    <label class="check"><input type="checkbox" id="keep">存檔時連原圖一起存</label>
+    <p class="hint">用這個網頁拍的照片，手機相簿不一定會留原圖，建議保持勾選。</p>
+  </section>
+</main>
+<div id="bar"><div>
+  <button class="main" id="shoot">拍照</button>
+  <button id="pick">相簿</button>
+  <button id="saveAll" disabled>全部存</button>
+</div></div>
+<input type="file" id="camera" accept="image/*" capture="environment" hidden>
+<input type="file" id="album" accept="image/*" multiple hidden>
+<dialog id="dlg" aria-labelledby="dlgTitle"><h2 id="dlgTitle"></h2><p id="dlgText"></p><button class="main" id="dlgGo"></button><button id="dlgNo">取消</button></dialog>
+<div id="msg" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
