@@ -1,5 +1,5 @@
 // 離線可用。VERSION 由 `node test/stamp.mjs --write` 依檔案內容產生；沒更新的話，用過的手機會一直看到舊版。
-const VERSION = '72e8e8f7ac37';
+const VERSION = '550366f0e3a2';
 const SHELL = ['./', 'app.js', 'core.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'help.html', 'help-1.jpg', 'help-2.jpg', 'help-3.jpg', 'help-4.jpg'];
 const PREFIX = 'photo-board-'; // 同網域還有別的專案頁，只清自己的快取

@@ -7,7 +7,7 @@ const TEXT = ['project', 'place', 'item', 'note'];
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const BATCH = 10; // iOS 分享選單一次塞太多大檔會失敗
 
-const DEFAULTS = { project: '', place: '', item: '', note: '', dateMode: 'photo', manualDate: '', show: true, size: 0.5, fx: 0.02, fy: 0.98 };
+const DEFAULTS = { project: '', place: '', item: '', note: '', dateMode: 'photo', manualDate: '', show: true, size: 0.5, clear: 0.3, fx: 0.02, fy: 0.98 };
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* 無痕模式或資料損壞：用預設值 */ }
 let keepOriginal = saved.keepOriginal ?? true;
@@ -26,31 +26,44 @@ function persist() {
 
 // ---------- 畫白板 ----------
 const mctx = document.createElement('canvas').getContext('2d');
-const measure = (s) => { mctx.font = `${BOARD.font}px ${FONT}`; return mctx.measureText(s).width; };
+const measure = (s) => { mctx.font = `600 ${BOARD.font}px ${FONT}`; return mctx.measureText(s).width; };
 
-function drawBoard(ctx, lay, x, y, s) {
+// clear：0 = 不透明。只有底色照比例變淡，格線淡一半，文字不變淡並加白邊，深色照片上也讀得到。
+function drawBoard(ctx, lay, x, y, s, clear) {
+  const text = (t, tx, ty) => {
+    if (clear > 0) ctx.strokeText(t, tx, ty);
+    ctx.fillText(t, tx, ty);
+  };
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, BOARD.W, lay.h);
+  ctx.globalAlpha = 1 - clear;
   ctx.fillStyle = '#e3ece8';
   ctx.fillRect(0, 0, BOARD.W, BOARD.head);
-  ctx.fillStyle = ctx.strokeStyle = '#111';
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, BOARD.head, BOARD.W, lay.h - BOARD.head);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#111';
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 9;
+  ctx.lineJoin = 'round';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   ctx.font = `700 ${BOARD.headFont}px ${FONT}`;
-  ctx.fillText('施 工 紀 錄', BOARD.W / 2, BOARD.head / 2 + 2);
+  text('施 工 紀 錄', BOARD.W / 2, BOARD.head / 2 + 2);
   ctx.textAlign = 'left';
+  for (const r of lay.rows) {
+    ctx.font = `600 ${BOARD.font}px ${FONT}`;
+    text(r.label, BOARD.padX, r.y + r.h / 2 + 2);
+    ctx.font = `600 ${BOARD.font}px ${FONT}`;
+    r.lines.forEach((t, i) => text(t, BOARD.label + BOARD.padX, r.y + BOARD.padY + BOARD.line * (i + 0.5) + 2));
+  }
+  ctx.globalAlpha = 1 - clear / 2;
+  ctx.strokeStyle = '#111';
+  ctx.lineJoin = 'miter';
   ctx.lineWidth = 4;
   ctx.beginPath();
-  for (const r of lay.rows) {
-    ctx.moveTo(0, r.y); ctx.lineTo(BOARD.W, r.y);
-    ctx.font = `600 ${BOARD.font}px ${FONT}`;
-    ctx.fillText(r.label, BOARD.padX, r.y + r.h / 2 + 2);
-    ctx.font = `${BOARD.font}px ${FONT}`;
-    r.lines.forEach((t, i) => ctx.fillText(t, BOARD.label + BOARD.padX, r.y + BOARD.padY + BOARD.line * (i + 0.5) + 2));
-  }
+  for (const r of lay.rows) { ctx.moveTo(0, r.y); ctx.lineTo(BOARD.W, r.y); }
   ctx.moveTo(BOARD.label, BOARD.head); ctx.lineTo(BOARD.label, lay.h);
   ctx.stroke();
   ctx.lineWidth = 8;
@@ -70,7 +83,7 @@ function paint() {
   c.width = Math.round(p.w * dpr);
   c.height = Math.round(p.h * dpr);
   Object.assign(c.style, { width: `${p.w}px`, height: `${p.h}px`, left: `${p.x}px`, top: `${p.y}px` });
-  drawBoard(c.getContext('2d'), lay, 0, 0, c.width / BOARD.W);
+  drawBoard(c.getContext('2d'), lay, 0, 0, c.width / BOARD.W, r.clear);
 }
 
 // ---------- 介面 ----------
@@ -107,6 +120,8 @@ function showStrip() {
   $('tools').hidden = !photos.length;
 }
 
+const showClear = () => { $('clearOut').textContent = `${Math.round(rec().clear * 100)}%`; };
+
 function select(i) {
   cur = i;
   const p = photos[i];
@@ -119,6 +134,8 @@ function select(i) {
   $('manualDate').value = r.manualDate;
   $('show').checked = r.show;
   $('size').value = r.size;
+  $('clear').value = r.clear;
+  showClear();
   showDate();
   showStrip();
   paint();
@@ -137,6 +154,7 @@ function change(patch) {
 
 for (const k of TEXT) $(k).oninput = (e) => change({ [k]: e.target.value });
 $('size').oninput = (e) => change({ size: +e.target.value });
+$('clear').oninput = (e) => { change({ clear: +e.target.value }); showClear(); };
 $('show').onchange = (e) => change({ show: e.target.checked });
 $('keep').checked = keepOriginal;
 $('keep').onchange = (e) => { keepOriginal = e.target.checked; persist(); };
@@ -246,7 +264,7 @@ async function render(p) {
   if (p.rec.show) {
     const lay = layoutBoard(p.rec, measure);
     const q = placeBoard(p.rec, lay.h, w, h);
-    drawBoard(ctx, lay, q.x, q.y, q.s);
+    drawBoard(ctx, lay, q.x, q.y, q.s, p.rec.clear);
   }
   const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
   c.width = c.height = 0; // iOS 要主動釋放 canvas 記憶體
