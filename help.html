@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>拍照疊白板 使用說明</title>
+<meta name="theme-color" content="#0b5d46">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { --ink:#13211c; --mute:#53645d; --line:#c3cec9; --green:#0b5d46; color-scheme:light; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; color:var(--ink); font:17px/1.7 system-ui,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; }
+  header { background:var(--green); color:#fff; padding:calc(18px + env(safe-area-inset-top)) 18px 18px; }
+  header > *, main { max-width:760px; margin-inline:auto; }
+  h1 { font-size:26px; line-height:1.3; margin-block:0; }
+  header p { margin-block:4px 0; }
+  main { padding:8px 18px 48px; }
+  h2 { font-size:21px; line-height:1.4; margin:34px 0 8px; padding-top:14px; border-top:2px solid var(--green); }
+  h3 { font-size:18px; margin:20px 0 4px; }
+  p, ul, ol { margin:0 0 12px; }
+  ol, ul { padding-left:1.5em; }
+  li { margin-bottom:6px; }
+  a { color:var(--green); font-weight:600; overflow-wrap:anywhere; }
+  .step { display:grid; gap:6px 24px; margin-bottom:24px; }
+  .step img { width:100%; max-width:300px; height:auto; border:1px solid var(--line); border-radius:8px; }
+  @media (min-width:640px) { .step { grid-template-columns:1fr 260px; align-items:start; } }
+  table { border-collapse:collapse; width:100%; margin-bottom:12px; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#e9eeec; }
+  .note { background:#fff3d6; border:1px solid #d9a93a; border-radius:8px; padding:10px 14px; }
+  @media print {
+    @page { size:A4; margin:15mm; }
+    body { font-size:11pt; line-height:1.6; }
+    header { padding:6mm; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    th, .note { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    main { padding:0; max-width:none; }
+    h1 { font-size:20pt; } h2 { font-size:15pt; margin-top:7mm; } h3 { font-size:12pt; }
+    .step { grid-template-columns:1fr 56mm; }
+    .step, tr, .note, li { break-inside:avoid; }
+    h2, h3 { break-after:avoid; }
+    .screen { display:none; }
+  }
+</style>
+</head>
+<body>
+<header><h1>拍照疊白板 使用說明</h1><p>工地照片直接疊上「施工紀錄」白板，手機打開網頁就能用</p></header>
+<main>
+
+<div class="note" style="margin-top:18px"><strong>先記住一件事：</strong>照片存檔前只暫存在網頁裡，關掉網頁就會不見。拍完請馬上存。</div>
+
+<h2>開始使用</h2>
+<p>用手機開啟這個網址，不用安裝，也不用登入：<br><a href="https://a0917-cell.github.io/photo-board/?openExternalBrowser=1">https://a0917-cell.github.io/photo-board/?openExternalBrowser=1</a></p>
+<p>建議加到主畫面，之後像 App 一樣點開。開過一次之後，沒有網路也能用。</p>
+<ul>
+  <li><strong>iPhone：</strong>用 Safari 開啟，按分享，選「加入主畫面」。</li>
+  <li><strong>Android：</strong>用 Chrome 開啟，按右上角選單，選「加到主畫面」。</li>
+</ul>
+
+<h2>基本操作</h2>
+<div class="step">
+  <div><h3>1. 填白板內容</h3>
+  <p>填工程名稱、拍攝位置、工項、備註。上方會直接顯示白板的樣子。</p>
+  <p>內容會記在這支手機裡，下次打開自動帶入，只要改不一樣的欄位。</p></div>
+  <img src="help-1.jpg" alt="填好工程名稱、拍攝位置、工項與備註的畫面">
+</div>
+<div class="step">
+  <div><h3>2. 拍照或選照片</h3>
+  <p>按下方的「拍照」，或按「相簿」選已經拍好的照片。白板會自動疊上去。</p>
+  <h3>3. 調整白板</h3>
+  <ul>
+    <li><strong>移動：</strong>用手指按住白板拖曳，避開要拍的重點。</li>
+    <li><strong>大小：</strong>拉「白板大小」。</li>
+    <li><strong>不要白板：</strong>取消勾選「疊上白板」。</li>
+  </ul>
+  <h3>4. 存檔</h3>
+  <p>按「存這張」。</p></div>
+  <img src="help-2.jpg" alt="白板已疊在照片左下角，下方有存這張與移除這張按鈕">
+</div>
+
+<h2>存到手機</h2>
+<h3>iPhone</h3>
+<p>按存檔後會跳出分享選單，選「儲存影像」，照片會進相簿。照片較多時會分批，每批都要按一次。</p>
+<h3>Android</h3>
+<p>照片會下載到手機的「下載」資料夾。第一次存多張時，瀏覽器可能會問是否允許下載多個檔案，請按允許。</p>
+<h3>會存下哪些檔案</h3>
+<p>預設每張照片存兩個檔：有白板的，和沒有白板的原圖。檔名依日期、時間、工項、編號排列：</p>
+<ul>
+  <li>20261230_1425_柱筋綁紮_01.jpg</li>
+  <li>20261230_1425_柱筋綁紮_01_原圖.jpg</li>
+</ul>
+<p>不需要原圖時，取消勾選「存檔時連原圖一起存」。用這個網頁直接拍的照片，手機相簿不一定會另外留原圖，建議保持勾選。</p>
+
+<h2>一次處理多張</h2>
+<div class="step">
+  <div><ol>
+    <li>先填好共同的內容，再按「相簿」，一次選多張。</li>
+    <li>點下方的小圖切換照片。修改內容時，只會改到目前這張，以及之後新加入的照片。</li>
+    <li>想讓全部照片一樣，按「把這張的白板設定套用到全部照片」。文字、白板位置和大小都會套用，拍攝時間維持各自的。</li>
+    <li>按右下角「全部存」。</li>
+  </ol>
+  <p>小圖顯示「已存」，表示已經送出存檔。存完又修改，就會變回編號，要再存一次。</p></div>
+  <img src="help-3.jpg" alt="加入三張照片，目前選取第二張，右下角顯示全部存 3 張">
+</div>
+
+<h2>拍攝時間</h2>
+<div class="step">
+  <div><p>預設「用照片時間」，也可以改成「自己選日期」。自己選日期時，白板只顯示日期，不顯示幾點幾分。</p>
+  <table>
+    <tr><th>照片來源</th><th>白板顯示的時間</th></tr>
+    <tr><td>用網頁拍照</td><td>照片記錄的時間；沒有記錄時，用剛拍完的時間</td></tr>
+    <tr><td>手機相簿的照片</td><td>照片記錄的拍攝時間</td></tr>
+    <tr><td>LINE 傳來的照片</td><td>通常沒有時間記錄，要自己選日期</td></tr>
+  </table></div>
+  <img src="help-4.jpg" alt="選擇自己選日期後出現日期欄位，下方是白板大小與存原圖選項">
+</div>
+
+<h2>常見問題</h2>
+<h3>從 LINE 點開後，照片存不下來</h3>
+<p>LINE 內建的瀏覽器可能擋住存檔。按畫面上方的「改用手機瀏覽器開啟」，或直接用 Safari、Chrome 開網址。</p>
+<h3>按了存檔，找不到照片</h3>
+<p>iPhone 先確認分享選單有選「儲存影像」。Android 到「檔案」App 的「下載」資料夾找。</p>
+<h3>照片加不進去</h3>
+<p>畫面顯示「這個瀏覽器打不開」時，多半是照片格式不支援，例如在 Android 或電腦開 iPhone 的 HEIC 照片。請先轉成 JPG。</p>
+<h3>白板蓋住的地方，之後還救得回來嗎</h3>
+<p>有白板的那張不行，白板已經畫進照片裡。需要時請用原圖重做一次。</p>
+<h3>有白板的照片查不到 GPS 位置</h3>
+<p>有白板的照片不含原照片的拍攝時間和 GPS 記錄。需要這些資料時，請保留原圖。</p>
+
+<h2>照片會不會外傳</h2>
+<p>不會。照片只在你的手機裡處理，網頁不會上傳照片，也不會上傳你填的內容。同事之間的內容不會互相同步，每支手機要各自填寫。</p>
+
+<p class="screen"><a href="./">回到拍照疊白板</a></p>
+</main>
+</body>
+</html>

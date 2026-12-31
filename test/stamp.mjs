@@ -5,9 +5,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const root = new URL('../', import.meta.url);
 const read = (f) => readFileSync(new URL(f, root));
 const sw = read('sw.js').toString();
-const files = ['index.html', 'app.js', 'core.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+// 直接讀 sw.js 的 SHELL，新增檔案不會漏算
+const files = [.../const SHELL = \[([^\]]*)\]/.exec(sw)[1].matchAll(/'([^']+)'/g)].map((m) => (m[1] === './' ? 'index.html' : m[1]));
 const h = createHash('sha256');
-for (const f of files) h.update(/png$/.test(f) ? read(f) : read(f).toString().replaceAll('\r\n', '\n'));
+for (const f of files) h.update(/(png|jpg)$/.test(f) ? read(f) : read(f).toString().replaceAll('\r\n', '\n'));
 h.update(sw.replace(/const VERSION = .*/, '').replaceAll('\r\n', '\n'));
 const want = h.digest('hex').slice(0, 12);
 const have = /const VERSION = '(.*)'/.exec(sw)[1];
