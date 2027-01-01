@@ -57,6 +57,10 @@ function drawBoard(ctx, lay, x, y, s, clear) {
     text(r.label, BOARD.padX, r.y + r.h / 2 + 2);
     ctx.font = `600 ${BOARD.font}px ${FONT}`;
     r.lines.forEach((t, i) => text(t, BOARD.label + BOARD.padX, r.y + BOARD.padY + BOARD.line * (i + 0.5) + 2));
+    if (r.sign) {
+      if (clear > 0) drawInk(ctx, r.sign, BOARD.label + BOARD.padX, r.y, 15, '#fff');
+      drawInk(ctx, r.sign, BOARD.label + BOARD.padX, r.y, 6, '#111');
+    }
   }
   ctx.globalAlpha = 1 - clear / 2;
   ctx.strokeStyle = '#111';
@@ -68,6 +72,23 @@ function drawBoard(ctx, lay, x, y, s, clear) {
   ctx.stroke();
   ctx.lineWidth = 8;
   ctx.strokeRect(4, 4, BOARD.W - 8, lay.h - 8);
+  ctx.restore();
+}
+
+// 筆畫：折線取中點畫曲線，只點一下就是一個圓點
+function drawInk(ctx, strokes, dx, dy, width, color) {
+  ctx.save();
+  ctx.translate(dx, dy);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (const s of strokes) {
+    ctx.moveTo(...s[0]);
+    for (let i = 1; i < s.length - 1; i++) ctx.quadraticCurveTo(...s[i], (s[i][0] + s[i + 1][0]) / 2, (s[i][1] + s[i + 1][1]) / 2);
+    ctx.lineTo(...s.at(-1));
+  }
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -118,6 +139,19 @@ function showStrip() {
   $('saveAll').textContent = photos.length ? `全部存 (${photos.length})` : '全部存';
   $('applyAll').hidden = photos.length < 2;
   $('tools').hidden = !photos.length;
+  showSign();
+}
+
+function showSign() {
+  const has = !!photos[cur]?.rec.sign;
+  const n = photos.filter((p) => p.rec.sign).length;
+  $('sign').disabled = !photos[cur];
+  $('sign').textContent = has ? '重新簽名' : '簽名';
+  $('signClear').hidden = !has;
+  $('signAll').hidden = !has || photos.length < 2;
+  $('signHint').textContent = !photos[cur] ? '加入照片後，每張可以各自簽名。'
+    : has && !rec().show ? '這張沒有疊上白板，簽名不會出現在照片上。'
+    : `${has ? '這張已簽名' : '這張還沒簽名'}（共 ${photos.length} 張，已簽 ${n} 張）。關掉網頁就會清除。`;
 }
 
 const showClear = () => { $('clearOut').textContent = `${Math.round(rec().clear * 100)}%`; };
@@ -155,16 +189,16 @@ function change(patch) {
 for (const k of TEXT) $(k).oninput = (e) => change({ [k]: e.target.value });
 $('size').oninput = (e) => change({ size: +e.target.value });
 $('clear').oninput = (e) => { change({ clear: +e.target.value }); showClear(); };
-$('show').onchange = (e) => change({ show: e.target.checked });
+$('show').onchange = (e) => { change({ show: e.target.checked }); showSign(); };
 $('keep').checked = keepOriginal;
 $('keep').onchange = (e) => { keepOriginal = e.target.checked; persist(); };
 for (const el of document.querySelectorAll('[name=dateMode]')) el.onchange = () => { change({ dateMode: el.value }); showDate(); };
 $('manualDate').onchange = (e) => { change({ manualDate: e.target.value }); showDate(); };
 $('applyAll').onclick = () => {
-  const { shot, dateMode, manualDate, ...same } = rec();
+  const { shot, dateMode, manualDate, sign, ...same } = rec();
   for (const p of photos) { Object.assign(p.rec, same); p.saved = false; }
   showStrip();
-  say(`已套用到 ${photos.length} 張，拍攝時間維持各自的。`);
+  say(`已套用到 ${photos.length} 張，拍攝時間和簽名維持各自的。`);
 };
 $('remove').onclick = () => {
   const p = photos[cur];
@@ -172,6 +206,61 @@ $('remove').onclick = () => {
   URL.revokeObjectURL(p.url);
   photos.splice(cur, 1);
   select(Math.min(cur, photos.length - 1));
+};
+
+// ---------- 簽名 ----------
+// 只放在該張照片的 rec 裡，不經過 change()，所以不會寫進手機儲存，也不會帶到下一張。
+function setSign(list, sign) {
+  for (const p of list) { p.rec.sign = sign; p.saved = false; }
+  showStrip();
+  paint();
+}
+const PAD = { w: 1000, h: 500 };
+let ink = [];
+let pen = null;
+function paintPad() {
+  const c = $('pad');
+  const k = (c.clientWidth * (window.devicePixelRatio || 1)) / PAD.w;
+  c.width = Math.round(PAD.w * k);
+  c.height = Math.round(PAD.h * k);
+  const ctx = c.getContext('2d');
+  ctx.scale(k, k);
+  drawInk(ctx, ink, 0, 0, 10, '#111');
+  $('padOk').disabled = $('padClear').disabled = !ink.length;
+}
+function addPoint(e) {
+  const b = $('pad').getBoundingClientRect();
+  const x = clamp01((e.clientX - b.left) / b.width) * PAD.w, y = clamp01((e.clientY - b.top) / b.height) * PAD.h;
+  const s = ink.at(-1), q = s.at(-1);
+  if (!q || Math.hypot(x - q[0], y - q[1]) >= 2) s.push([x, y]);
+}
+$('pad').onpointerdown = (e) => {
+  if (pen !== null || e.button) return;
+  pen = e.pointerId;
+  $('pad').setPointerCapture(pen);
+  ink.push([]);
+  addPoint(e);
+  paintPad();
+};
+$('pad').onpointermove = (e) => {
+  if (pen !== e.pointerId) return;
+  const all = e.getCoalescedEvents?.() ?? [];
+  for (const q of all.length ? all : [e]) addPoint(q);
+  paintPad();
+};
+$('pad').onpointerup = $('pad').onpointercancel = (e) => { if (pen === e.pointerId) pen = null; };
+new ResizeObserver(() => { if ($('signDlg').open) paintPad(); }).observe($('pad'));
+$('sign').onclick = () => { ink = []; pen = null; $('signDlg').showModal(); paintPad(); };
+$('padClear').onclick = () => { ink = []; pen = null; paintPad(); };
+$('padNo').onclick = () => $('signDlg').close();
+$('padOk').onclick = () => { setSign([photos[cur]], ink); $('signDlg').close(); };
+$('signClear').onclick = () => setSign([photos[cur]], null);
+$('signAll').onclick = async () => {
+  const { sign } = rec();
+  const other = photos.filter((p) => p.rec.sign && p.rec.sign !== sign).length;
+  if (other && !await ask('會蓋掉其他簽名', `有 ${other} 張已經有不同的簽名，會換成這一個。`, '全部換成這個簽名')) return;
+  setSign(photos, sign);
+  say(`這個簽名已用到 ${photos.length} 張照片。`);
 };
 
 let msgTimer;

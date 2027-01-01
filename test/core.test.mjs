@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as core from '../core.js';
 import { readShotTime, wrap, layoutBoard, placeBoard, outputSize, fileBase, boardDate } from '../core.js';
 
 // 最小的 EXIF：IFD0 -> ExifIFD -> 指定 tag 的 ASCII 日期
@@ -68,4 +69,29 @@ test('日期與檔名', () => {
   assert.equal(boardDate({ ...rec, shot: null }), '');
   assert.equal(fileBase(rec, 0), '20261231_0905_柱筋_綁紮_01');
   assert.equal(fileBase({ ...rec, shot: null, item: '' }, 11), '未填日期_施工紀錄_12');
+});
+
+test('簽名：沒簽不多一列，簽了多一列且筆畫不出格', () => {
+  const plain = layoutBoard(rec, m);
+  assert.ok(!plain.rows.some((r) => r.label === '簽名'));
+  assert.equal(layoutBoard({ ...rec, sign: [] }, m).h, plain.h);
+  const maxW = core.BOARD.W - core.BOARD.label - core.BOARD.padX * 2;
+  const shapes = [[[[100, 50], [900, 450]]], [[[500, 10], [500, 490]]], [[[0, 250], [1000, 250]]], [[[500, 250]]], [[[300, 100], [400, 200]], [[420, 150], [460, 130]]]];
+  for (const sign of shapes) {
+    const lay = layoutBoard({ ...rec, sign }, m);
+    const row = lay.rows.at(-1);
+    assert.equal(row.label, '簽名');
+    assert.equal(lay.h, plain.h + row.h);
+    assert.equal(row.sign.length, sign.length);
+    for (const [x, y] of row.sign.flat()) {
+      assert.ok(x >= 0 && x <= maxW && y >= 0 && y <= row.h, `${x},${y}`);
+    }
+  }
+});
+
+test('簽名：縮放後比例不變形，極小的筆畫不會被放到滿格', () => {
+  const [[a, b]] = core.fitSign([[[100, 100], [500, 300]]], 700, 130);
+  assert.ok(Math.abs((b[0] - a[0]) / (b[1] - a[1]) - 2) < 1e-9);
+  const [[c, d]] = core.fitSign([[[500, 250], [502, 251]]], 700, 130);
+  assert.ok(Math.hypot(d[0] - c[0], d[1] - c[1]) < 10);
 });

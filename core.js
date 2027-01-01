@@ -70,7 +70,7 @@ export function boardRows(rec) {
 }
 
 // 用固定的虛擬寬度 1000 排版，預覽和輸出只差縮放倍率，換行位置一定相同。
-export const BOARD = { W: 1000, head: 100, headFont: 54, font: 44, line: 60, padX: 22, padY: 16, label: 224 };
+export const BOARD = { W: 1000, head: 100, headFont: 54, font: 44, line: 60, padX: 22, padY: 16, label: 224, sign: 130 };
 
 const TOKEN = /[A-Za-z0-9.,#%+\-\/()@~]+[、。，；：）」！？]*|\s|.[、。，；：）」！？]*/gu;
 
@@ -94,6 +94,18 @@ export function wrap(text, maxWidth, measure) {
   return out;
 }
 
+// 簽名板座標固定 1000×500。把有墨水的範圍等比縮放到 maxW×maxH、靠左置中；
+// 放大上限 0.6，免得點一下變成一大塊。
+export function fitSign(strokes, maxW, maxH) {
+  const pts = strokes.flat();
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys);
+  const w = Math.max(...xs) - x0, h = Math.max(...ys) - y0;
+  const k = Math.min(0.6, maxW / Math.max(w, 1), maxH / Math.max(h, 1));
+  const top = (maxH - h * k) / 2;
+  return strokes.map((s) => s.map(([x, y]) => [(x - x0) * k, top + (y - y0) * k]));
+}
+
 export function layoutBoard(rec, measure) {
   const textW = BOARD.W - BOARD.label - BOARD.padX * 2;
   let y = BOARD.head;
@@ -104,6 +116,12 @@ export function layoutBoard(rec, measure) {
     y += h;
     return row;
   });
+  if (rec.sign?.length) {
+    const h = BOARD.sign + BOARD.padY * 2;
+    const sign = fitSign(rec.sign, textW, BOARD.sign).map((s) => s.map(([px, py]) => [px, py + BOARD.padY]));
+    rows.push({ label: '簽名', lines: [], sign, y, h });
+    y += h;
+  }
   return { rows, h: y };
 }
 
