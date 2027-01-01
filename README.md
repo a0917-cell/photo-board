@@ -1,6 +1,6 @@
 # 拍照疊白板
 
-工地照片直接疊上「施工紀錄」白板。純前端網頁，照片和填寫內容都留在使用者的裝置，不會上傳。
+工地照片直接疊上施工白板。純前端網頁，照片和填寫內容都留在使用者的裝置，不會上傳。
 
 網址：https://a0917-cell.github.io/photo-board/
 貼到 LINE 時用 https://a0917-cell.github.io/photo-board/?openExternalBrowser=1 ，會直接用手機瀏覽器開啟。

@@ -87,9 +87,9 @@
 
   <section class="card" aria-label="白板內容">
     <label class="f">工程名稱<input type="text" id="project" autocomplete="off"></label>
-    <label class="f">拍攝位置<input type="text" id="place" autocomplete="off"></label>
+    <label class="f">位置<input type="text" id="place" autocomplete="off"></label>
     <label class="f">工項<input type="text" id="item" autocomplete="off"></label>
-    <label class="f">備註<textarea id="note" rows="2"></textarea></label>
+    <label class="f">內容<textarea id="note" rows="2"></textarea></label>
     <fieldset>
       <legend>拍攝時間</legend>
       <label class="check"><input type="radio" name="dateMode" value="photo">用照片時間</label>
@@ -98,9 +98,9 @@
       <p class="hint" id="dateHint"></p>
     </fieldset>
     <fieldset>
-      <legend>簽名</legend>
-      <div class="row"><button id="sign">簽名</button><button id="signClear" hidden>移除簽名</button></div>
-      <button id="signAll" hidden>把這個簽名用到全部照片</button>
+      <legend>會同人員</legend>
+      <div class="row"><button id="sign">會同人員簽名</button><button id="signClear" hidden>移除最後一位</button></div>
+      <button id="signAll" hidden>把這張的簽名用到全部照片</button>
       <p class="hint" id="signHint"></p>
     </fieldset>
     <label class="check"><input type="checkbox" id="show">疊上白板</label>

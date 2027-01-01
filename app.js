@@ -1,4 +1,4 @@
-import { readShotTime, nowShotTime, layoutBoard, placeBoard, outputSize, fileBase, clamp01, BOARD } from './core.js';
+import { readShotTime, nowShotTime, layoutBoard, placeBoard, outputSize, fileBase, clamp01, BOARD, MAX_SIGN } from './core.js';
 
 const $ = (id) => document.getElementById(id);
 const FONT = 'system-ui,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
@@ -7,7 +7,7 @@ const TEXT = ['project', 'place', 'item', 'note'];
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const BATCH = 10; // iOS 分享選單一次塞太多大檔會失敗
 
-const DEFAULTS = { project: '', place: '', item: '', note: '', dateMode: 'photo', manualDate: '', show: true, size: 0.5, clear: 0.3, fx: 0.02, fy: 0.98 };
+const DEFAULTS = { project: '', place: '', item: '', note: '', dateMode: 'photo', manualDate: '', show: true, size: 0.5, clear: 0.3, fx: 0.98, fy: 0.98 };
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* 無痕模式或資料損壞：用預設值 */ }
 let keepOriginal = saved.keepOriginal ?? true;
@@ -28,50 +28,53 @@ function persist() {
 const mctx = document.createElement('canvas').getContext('2d');
 const measure = (s) => { mctx.font = `600 ${BOARD.font}px ${FONT}`; return mctx.measureText(s).width; };
 
-// clear：0 = 不透明。只有底色照比例變淡，格線淡一半，文字不變淡並加白邊，深色照片上也讀得到。
+// clear：0 = 不透明。只有外框和底色照比例變淡，格線淡一半，文字不變淡並加白邊，深色照片上也讀得到。
 function drawBoard(ctx, lay, x, y, s, clear) {
   const text = (t, tx, ty) => {
     if (clear > 0) ctx.strokeText(t, tx, ty);
     ctx.fillText(t, tx, ty);
   };
+  const { W, frame: F, label: L, padX } = BOARD;
+  const left = F + L + padX;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
   ctx.globalAlpha = 1 - clear;
-  ctx.fillStyle = '#e3ece8';
-  ctx.fillRect(0, 0, BOARD.W, BOARD.head);
+  ctx.fillStyle = '#9aa4b8';
+  ctx.beginPath();
+  ctx.rect(0, 0, W, lay.h);
+  ctx.rect(F, F, W - F * 2, lay.h - F * 2);
+  ctx.fill('evenodd'); // 外框和白底不重疊，透明時才不會混色
   ctx.fillStyle = '#fff';
-  ctx.fillRect(0, BOARD.head, BOARD.W, lay.h - BOARD.head);
+  ctx.fillRect(F, F, W - F * 2, lay.h - F * 2);
+
+  ctx.globalAlpha = 1 - clear / 2;
+  ctx.strokeStyle = '#111';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (const r of lay.rows.slice(1)) { ctx.moveTo(F, r.y); ctx.lineTo(W - F, r.y); }
+  ctx.moveTo(F + L, F); ctx.lineTo(F + L, lay.h - F);
+  ctx.rect(F, F, W - F * 2, lay.h - F * 2);
+  ctx.stroke();
+
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#111';
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 9;
   ctx.lineJoin = 'round';
   ctx.textBaseline = 'middle';
-  ctx.textAlign = 'center';
-  ctx.font = `700 ${BOARD.headFont}px ${FONT}`;
-  text('施 工 紀 錄', BOARD.W / 2, BOARD.head / 2 + 2);
-  ctx.textAlign = 'left';
+  ctx.font = `600 ${BOARD.font}px ${FONT}`;
   for (const r of lay.rows) {
-    ctx.font = `600 ${BOARD.font}px ${FONT}`;
-    text(r.label, BOARD.padX, r.y + r.h / 2 + 2);
-    ctx.font = `600 ${BOARD.font}px ${FONT}`;
-    r.lines.forEach((t, i) => text(t, BOARD.label + BOARD.padX, r.y + BOARD.padY + BOARD.line * (i + 0.5) + 2));
-    if (r.sign) {
-      if (clear > 0) drawInk(ctx, r.sign, BOARD.label + BOARD.padX, r.y, 15, '#fff');
-      drawInk(ctx, r.sign, BOARD.label + BOARD.padX, r.y, 6, '#111');
-    }
+    ctx.fillStyle = '#111';
+    text(r.label, F + padX, r.y + r.h / 2 + 2);
+    ctx.fillStyle = '#14245c';
+    r.lines.forEach((t, i) => text(t, left, r.y + BOARD.padY + BOARD.line * (i + 0.5) + 2));
+    if (!r.signs) continue;
+    const ink = r.signs.flat();
+    if (clear > 0) drawInk(ctx, ink, left, r.y, 15, '#fff');
+    drawInk(ctx, ink, left, r.y, 6, '#111');
+    ctx.fillStyle = '#8b93a3';
+    for (const d of r.dividers) ctx.fillRect(left + d - 1, r.y + 12, 2, r.h - 24);
   }
-  ctx.globalAlpha = 1 - clear / 2;
-  ctx.strokeStyle = '#111';
-  ctx.lineJoin = 'miter';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  for (const r of lay.rows) { ctx.moveTo(0, r.y); ctx.lineTo(BOARD.W, r.y); }
-  ctx.moveTo(BOARD.label, BOARD.head); ctx.lineTo(BOARD.label, lay.h);
-  ctx.stroke();
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, BOARD.W - 8, lay.h - 8);
   ctx.restore();
 }
 
@@ -143,15 +146,15 @@ function showStrip() {
 }
 
 function showSign() {
-  const has = !!photos[cur]?.rec.sign;
+  const count = photos[cur]?.rec.sign?.length || 0;
   const n = photos.filter((p) => p.rec.sign).length;
-  $('sign').disabled = !photos[cur];
-  $('sign').textContent = has ? '重新簽名' : '簽名';
-  $('signClear').hidden = !has;
-  $('signAll').hidden = !has || photos.length < 2;
+  $('sign').disabled = !photos[cur] || count >= MAX_SIGN;
+  $('sign').textContent = count ? '再加一位簽名' : '會同人員簽名';
+  $('signClear').hidden = !count;
+  $('signAll').hidden = !count || photos.length < 2;
   $('signHint').textContent = !photos[cur] ? '加入照片後，每張可以各自簽名。'
-    : has && !rec().show ? '這張沒有疊上白板，簽名不會出現在照片上。'
-    : `${has ? '這張已簽名' : '這張還沒簽名'}（共 ${photos.length} 張，已簽 ${n} 張）。關掉網頁就會清除。`;
+    : count && !rec().show ? '這張沒有疊上白板，簽名不會出現在照片上。'
+    : `${count ? `這張有 ${count} 人簽名` : '這張還沒簽名'}${count >= MAX_SIGN ? '，已達上限' : ''}（共 ${photos.length} 張，已簽 ${n} 張）。關掉網頁就會清除。`;
 }
 
 const showClear = () => { $('clearOut').textContent = `${Math.round(rec().clear * 100)}%`; };
@@ -253,14 +256,14 @@ new ResizeObserver(() => { if ($('signDlg').open) paintPad(); }).observe($('pad'
 $('sign').onclick = () => { ink = []; pen = null; $('signDlg').showModal(); paintPad(); };
 $('padClear').onclick = () => { ink = []; pen = null; paintPad(); };
 $('padNo').onclick = () => $('signDlg').close();
-$('padOk').onclick = () => { setSign([photos[cur]], ink); $('signDlg').close(); };
-$('signClear').onclick = () => setSign([photos[cur]], null);
+$('padOk').onclick = () => { setSign([photos[cur]], [...(rec().sign || []), ink]); $('signDlg').close(); };
+$('signClear').onclick = () => { const rest = rec().sign.slice(0, -1); setSign([photos[cur]], rest.length ? rest : null); };
 $('signAll').onclick = async () => {
   const { sign } = rec();
   const other = photos.filter((p) => p.rec.sign && p.rec.sign !== sign).length;
-  if (other && !await ask('會蓋掉其他簽名', `有 ${other} 張已經有不同的簽名，會換成這一個。`, '全部換成這個簽名')) return;
+  if (other && !await ask('會蓋掉其他簽名', `有 ${other} 張已經有不同的簽名，會換成這張的簽名。`, '全部換成這張的簽名')) return;
   setSign(photos, sign);
-  say(`這個簽名已用到 ${photos.length} 張照片。`);
+  say(`這張的簽名已用到 ${photos.length} 張照片。`);
 };
 
 let msgTimer;

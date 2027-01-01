@@ -64,28 +64,37 @@ test('輸出尺寸：一般照片不縮，4800 萬像素縮到 iOS 上限內', (
 });
 
 test('日期與檔名', () => {
-  assert.equal(boardDate(rec), '2026/12/31 09:05');
-  assert.equal(boardDate({ ...rec, dateMode: 'manual', manualDate: '2026-12-01' }), '2026/12/01');
+  assert.equal(boardDate(rec), '2026-12-31 09:05');
+  assert.equal(boardDate({ ...rec, dateMode: 'manual', manualDate: '2026-12-01' }), '2026-12-01');
   assert.equal(boardDate({ ...rec, shot: null }), '');
   assert.equal(fileBase(rec, 0), '20261231_0905_柱筋_綁紮_01');
   assert.equal(fileBase({ ...rec, shot: null, item: '' }, 11), '未填日期_施工紀錄_12');
 });
 
-test('簽名：沒簽不多一列，簽了多一列且筆畫不出格', () => {
-  const plain = layoutBoard(rec, m);
-  assert.ok(!plain.rows.some((r) => r.label === '簽名'));
-  assert.equal(layoutBoard({ ...rec, sign: [] }, m).h, plain.h);
-  const maxW = core.BOARD.W - core.BOARD.label - core.BOARD.padX * 2;
-  const shapes = [[[[100, 50], [900, 450]]], [[[500, 10], [500, 490]]], [[[0, 250], [1000, 250]]], [[[500, 250]]], [[[300, 100], [400, 200]], [[420, 150], [460, 130]]]];
-  for (const sign of shapes) {
-    const lay = layoutBoard({ ...rec, sign }, m);
-    const row = lay.rows.at(-1);
-    assert.equal(row.label, '簽名');
-    assert.equal(lay.h, plain.h + row.h);
-    assert.equal(row.sign.length, sign.length);
-    for (const [x, y] of row.sign.flat()) {
-      assert.ok(x >= 0 && x <= maxW && y >= 0 && y <= row.h, `${x},${y}`);
-    }
+test('白板欄位名稱與順序', () => {
+  const labels = (r) => layoutBoard(r, m).rows.map((x) => x.label);
+  assert.deepEqual(labels(rec), ['工程名稱', '位置', '工項', '內容', '拍攝時間']);
+  assert.deepEqual(labels({ ...rec, sign: [] }), labels(rec));
+  assert.deepEqual(labels({ ...rec, sign: [[[[0, 0], [9, 9]]]] }), ['工程名稱', '位置', '工項', '內容', '會同人員', '拍攝時間']);
+});
+
+test('會同人員：1 到 4 人並排，不出格、不重疊，分隔線在兩人中間', () => {
+  const B = core.BOARD;
+  const maxW = B.W - B.frame * 2 - B.label - B.padX * 2;
+  const shapes = [[[[100, 50], [900, 450]]], [[[500, 10], [500, 490]]], [[[0, 250], [1000, 250]]], [[[500, 250]]]];
+  const sets = [...shapes.map((x) => [x]), shapes.slice(0, 2), shapes, Array(4).fill(shapes[2])];
+  for (const sign of sets) {
+    const { rows, h } = layoutBoard({ ...rec, sign }, m);
+    const row = rows.at(-2);
+    assert.equal(rows.at(-1).y, row.y + row.h);
+    assert.equal(h, rows.at(-1).y + rows.at(-1).h + B.frame);
+    assert.equal(row.signs.length, sign.length);
+    assert.equal(row.dividers.length, sign.length - 1);
+    for (const [x, y] of row.signs.flat(2)) assert.ok(x >= 0 && x <= maxW + 1e-6 && y >= 0 && y <= row.h, `${x},${y}`);
+    row.dividers.forEach((d, i) => {
+      assert.ok(Math.max(...row.signs[i].flat().map((q) => q[0])) < d);
+      assert.ok(Math.min(...row.signs[i + 1].flat().map((q) => q[0])) > d);
+    });
   }
 });
 
