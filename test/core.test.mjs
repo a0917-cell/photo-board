@@ -72,10 +72,16 @@ test('日期與檔名', () => {
 });
 
 test('白板欄位名稱與順序', () => {
-  const labels = (r) => layoutBoard(r, m).rows.map((x) => x.label);
-  assert.deepEqual(labels(rec), ['工程名稱', '位置', '工項', '內容', '拍攝時間']);
-  assert.deepEqual(labels({ ...rec, sign: [] }), labels(rec));
-  assert.deepEqual(labels({ ...rec, sign: [[[[0, 0], [9, 9]]]] }), ['工程名稱', '位置', '工項', '內容', '會同人員', '拍攝時間']);
+  const all = ['工程名稱', '位置', '工項', '內容', '會同人員', '拍攝時間'];
+  const signed = layoutBoard({ ...rec, sign: [[[[0, 0], [9, 9]]]] }, m);
+  for (const r of [rec, { ...rec, sign: null }, { ...rec, sign: [] }]) {
+    const lay = layoutBoard(r, m);
+    assert.deepEqual(lay.rows.map((x) => x.label), all);
+    assert.deepEqual(lay.rows[4].signs, []);
+    assert.deepEqual(lay.rows[4].dividers, []);
+    assert.equal(lay.h, signed.h); // 簽名前後白板一樣高，不會跳動
+  }
+  assert.deepEqual(signed.rows.map((x) => x.label), all);
 });
 
 test('會同人員：1 到 4 人並排，不出格、不重疊，分隔線在兩人中間', () => {

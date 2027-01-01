@@ -123,16 +123,14 @@ function layoutSigns(signs, maxW) {
   return { signs: out, dividers };
 }
 
-// rec.sign：會同人員的簽名，一人一組筆畫。沒有人簽就不出現這一列。
+// rec.sign：會同人員的簽名，一人一組筆畫。這一列固定顯示，沒人簽就留空格。
 export function layoutBoard(rec, measure) {
   const textW = BOARD.W - BOARD.frame * 2 - BOARD.label - BOARD.padX * 2;
   const rows = boardRows(rec).map(([label, value]) => {
     const lines = wrap((value || '').trim(), textW, measure);
     return { label, lines, h: lines.length * BOARD.line + BOARD.padY * 2 };
   });
-  if (rec.sign?.length) {
-    rows.splice(-1, 0, { label: '會同人員', lines: [], ...layoutSigns(rec.sign, textW), h: BOARD.sign + BOARD.padY * 2 });
-  }
+  rows.splice(-1, 0, { label: '會同人員', lines: [], ...layoutSigns(rec.sign || [], textW), h: BOARD.sign + BOARD.padY * 2 });
   let y = BOARD.frame;
   for (const row of rows) { row.y = y; y += row.h; }
   return { rows, h: y + BOARD.frame };
